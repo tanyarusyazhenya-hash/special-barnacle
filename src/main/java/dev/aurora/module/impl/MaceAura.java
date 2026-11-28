@@ -40,14 +40,17 @@ public class MaceAura extends Module {
 	public final BoolSetting players = add(new BoolSetting("Players", true));
 	public final BoolSetting hostile = add(new BoolSetting("Hostile Mobs", false));
 	public final NumberSetting range = add(new NumberSetting("Attack Range", 3.0, 2.0, 5.0, 0.1));
-	public final NumberSetting launchRange = add(new NumberSetting("Launch Range", 6, 3, 12, 1));
-	public final NumberSetting climbHeight = add(new NumberSetting("Elytra Climb Height", 30, 10, 100, 5));
+	public final NumberSetting launchRange = add(new NumberSetting("Launch Range", 4, 2, 12, 1));
+	public final NumberSetting climbHeight = add(new NumberSetting("Elytra Climb Height", 20, 8, 100, 2));
 	public final ModeSetting priority = add(new ModeSetting("Target Priority", "Closest", "Closest", "Lowest Health",
 		"Lowest Armor", "No Shield"));
 	public final BoolSetting combo = add(new BoolSetting("Combo Mode", true));
 	public final BoolSetting focusPopped = add(new BoolSetting("Focus Popped Target", true));
 	public final NumberSetting focusTime = add(new NumberSetting("Focus Time (s)", 15, 3, 60, 1));
 	public final ModeSetting profile = add(new ModeSetting("Anti-Cheat Profile", "Legit", "Off", "Legit", "Strict"));
+	public final BoolSetting lookAround = add(new BoolSetting("Look Around Before Dive", true));
+	public final BoolSetting wearChest = add(new BoolSetting("Wear Chestplate In Air", true));
+	public final NumberSetting stunHits = add(new NumberSetting("Stun Combo Hits", 3, 1, 5, 1));
 	public final BoolSetting stunSlam = add(new BoolSetting("Stun Slam (axe vs shield)", true));
 	public final BoolSetting swapChest = add(new BoolSetting("Swap Chestplate For Hit", true));
 	public final NumberSetting minFall = add(new NumberSetting("Min Fall Distance", 2.5, 1.5, 20, 0.5));
@@ -69,6 +72,8 @@ public class MaceAura extends Module {
 		launchRange.visibleWhen(() -> launch.is("Wind Charge"));
 		launchDelay.visibleWhen(() -> launch.is("Wind Charge"));
 		focusTime.visibleWhen(() -> focusPopped.value);
+		stunHits.visibleWhen(() -> stunSlam.value);
+		wearChest.visibleWhen(() -> !launch.is("Elytra"));
 		climbHeight.visibleWhen(() -> launch.is("Elytra"));
 		swapChest.visibleWhen(() -> launch.is("Elytra"));
 		minFall.visibleWhen(() -> !launch.is("Elytra"));
@@ -154,12 +159,33 @@ public class MaceAura extends Module {
 			return;
 		}
 
+		if (stunBurst > 0) {
+			if (stunGap > 0) {
+				stunGap--;
+				return;
+			}
+			if (CombatUtil.reach(p, target) <= range.value) {
+				int slot = CombatUtil.findHotbar(p, Items.MACE);
+				if (slot >= 0) {
+					p.getInventory().setSelectedSlot(slot);
+				}
+				aim(p, CombatUtil.rotationsTo(p.getEyePosition(), target.getBoundingBox().getCenter()));
+				mc.gameMode.attack(p, target);
+				p.swing(InteractionHand.MAIN_HAND);
+				stunBurst--;
+				stunGap = profile.is("Off") ? 1 : 2;
+				status = "Stun combo";
+				return;
+			}
+			stunBurst = 0;
+		}
 		if (launch.is("Elytra")) {
 			elytra(mc, p, target);
 			return;
 		}
 		boolean grounded = p.onGround() && !p.isInWater();
 		if (grounded) {
+			chestChecked = false;
 			if (!launch.is("Wind Charge")) {
 				status = "Waiting to fall";
 				groundHit(mc, p, target);
@@ -199,6 +225,22 @@ public class MaceAura extends Module {
 				return;
 			}
 			p.getInventory().setSelectedSlot(slot);
+		}
+		if (wearChest.value && !chestChecked) {
+			chestChecked = true;
+			if (p.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA) || p.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+				int cs = findChestplate(p);
+				if (cs >= 0) {
+					swapArmor(mc, p, cs);
+					status = "Chestplate on";
+					return;
+				}
+			}
+		}
+		if (lookAround.value && !canSee(mc, p, target)) {
+			scanAround(p);
+			status = "Looking around";
+			return;
 		}
 		ThreadLocalRandom rnd = ThreadLocalRandom.current();
 		Vec3 eye = p.getEyePosition();
@@ -319,22 +361,20 @@ public class MaceAura extends Module {
 		rot[1] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * Math.max(aimNoise.value, profile.is("Off") ? 0.0 : 0.4));
 		aim(p, rot);
 		status = "Diving";
-		if (dist > 14) {
-			return;
-		}
 		if (swapChest.value) {
 			int cs = findChestplate(p);
 			if (cs >= 0) {
-				if (dist <= range.value + 2.5) {
-					swapArmor(mc, p, cs);
-					swapped = true;
-					elytraSlot = cs;
-					swapTicks = 0;
-					status = "Elytra off";
-				}
+				swapArmor(mc, p, cs);
+				swapped = true;
+				elytraSlot = cs;
+				swapTicks = 0;
+				status = "Chestplate on";
 				return;
 			}
 			status = "No chestplate in hotbar";
+		}
+		if (dist > 14) {
+			return;
 		}
 		if (!p.getMainHandItem().is(Items.MACE)) {
 			int slot = CombatUtil.findHotbar(p, Items.MACE);
@@ -400,6 +440,8 @@ public class MaceAura extends Module {
 				mc.gameMode.attack(p, target);
 				p.swing(InteractionHand.MAIN_HAND);
 				attackDelay = 1;
+				stunBurst = stunHits.i();
+				stunGap = 1;
 				status = "Stun!";
 				return true;
 			}
@@ -437,6 +479,9 @@ public class MaceAura extends Module {
 		launchCooldown = Math.min(launchCooldown, 5);
 	}
 
+	private int stunBurst;
+	private int stunGap;
+	private boolean chestChecked;
 	private int popTick;
 	private java.util.UUID comboTarget;
 	private boolean swapped;
@@ -458,38 +503,64 @@ public class MaceAura extends Module {
 		mc.gameMode.handleInventoryMouseClick(p.inventoryMenu.containerId, 6, hotbar, ClickType.SWAP, p);
 	}
 
-	/** The elytra is off, so gliding has ended and the mace can smash: hit, then put the elytra back on. */
+	private boolean canSee(Minecraft mc, LocalPlayer p, LivingEntity t) {
+		Vec3 eye = p.getEyePosition();
+		Vec3 to = t.getBoundingBox().getCenter();
+		return mc.level.clip(new net.minecraft.world.level.ClipContext(eye, to,
+			net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p))
+			.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+	}
+
+	/** Turns the head around and a little downward, like looking for the enemy. */
+	private void scanAround(LocalPlayer p) {
+		p.setYRot(p.getYRot() + turnSpeed.f() * 0.6f);
+		p.setXRot(net.minecraft.util.Mth.lerp(0.2f, p.getXRot(), 25f));
+	}
+
+	/**
+	 * The chestplate is on (the elytra is off, so gliding has ended and the mace can smash): look around
+	 * for the target, and once it is seen dive onto it and hit. The elytra goes back on after the hit, or
+	 * when the fall gets too long to be safe.
+	 */
 	private void swappedHit(Minecraft mc, LocalPlayer p, LivingEntity target) {
 		swapTicks++;
 		Vec3 eye = p.getEyePosition();
 		AABB box = target.getBoundingBox();
 		double dist = CombatUtil.reach(p, target);
 		boolean done = false;
-		if (swapTicks >= 2 && dist <= range.value) {
-			int slot = CombatUtil.findHotbar(p, Items.MACE);
-			if (slot >= 0) {
-				p.getInventory().setSelectedSlot(slot);
-			}
-			float[] rot = CombatUtil.rotationsTo(eye, box.getCenter());
-			aim(p, rot);
-			if (p.getMainHandItem().is(Items.MACE)) {
-				if (skipSwing()) {
-					attackDelay = 2;
-					return;
-				}
-				if (stunFirst(mc, p, target)) {
-					return;
-				}
-				mc.gameMode.attack(p, target);
-				p.swing(InteractionHand.MAIN_HAND);
-				status = "Smash!";
-		afterHit(target);
-				done = true;
-			}
+		boolean sees = canSee(mc, p, target);
+		KeyMapping.setAll();
+		if (lookAround.value && !sees) {
+			scanAround(p);
+			status = "Looking around";
 		} else {
 			aim(p, CombatUtil.rotationsTo(eye, box.getCenter()));
+			if (driftToTarget.value && Math.hypot(target.getX() - p.getX(), target.getZ() - p.getZ()) > 1.2) {
+				mc.options.keyUp.setDown(true);
+			}
+			status = "Diving";
+			if (swapTicks >= 2 && dist <= range.value) {
+				int slot = CombatUtil.findHotbar(p, Items.MACE);
+				if (slot >= 0) {
+					p.getInventory().setSelectedSlot(slot);
+				}
+				if (p.getMainHandItem().is(Items.MACE)) {
+					if (skipSwing()) {
+						attackDelay = 2;
+						return;
+					}
+					if (stunFirst(mc, p, target)) {
+						return;
+					}
+					mc.gameMode.attack(p, target);
+					p.swing(InteractionHand.MAIN_HAND);
+					status = "Smash!";
+					afterHit(target);
+					done = true;
+				}
+			}
 		}
-		if (done || swapTicks > 8 || dist > range.value + 4 || p.onGround()) {
+		if (done || p.fallDistance > 12 || p.onGround() || swapTicks > 80) {
 			swapArmor(mc, p, elytraSlot);
 			swapped = false;
 			diving = false;
