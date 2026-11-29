@@ -37,7 +37,7 @@ public class KillAura extends Module {
 	private record Profile(double range, double cdMin, double speed, double jitter, double fov,
 						   double miss, int extraDelay, boolean lookAt, boolean walls) {}
 
-	public final ModeSetting preset = add(new ModeSetting("Preset", "Legit", "Legit", "Strict", "Grim", "Custom"));
+	public final ModeSetting preset = add(new ModeSetting("Preset", "Legit", "Legit", "Strict", "Grim", "SpookyTime", "FunTime", "HolyWorld", "Custom"));
 	public final BoolSetting players = add(new BoolSetting("Players", true));
 	public final BoolSetting hostile = add(new BoolSetting("Hostile Mobs", false));
 	public final BoolSetting passive = add(new BoolSetting("Passive Mobs", false));
@@ -85,6 +85,10 @@ public class KillAura extends Module {
 		return switch (preset.get()) {
 			case "Strict" -> new Profile(2.9, 1.0, 22, 0.8, 70, 5, 2, true, false);
 			case "Grim" -> new Profile(2.95, 1.0, 38, 0.4, 90, 2, 1, true, false);
+			// server presets: guesses, see the changelog; tune with Custom if you get flagged
+			case "SpookyTime" -> new Profile(2.9, 1.0, 24, 0.7, 75, 4, 2, true, false);
+			case "FunTime" -> new Profile(3.0, 0.98, 36, 0.5, 100, 3, 1, true, false);
+			case "HolyWorld" -> new Profile(2.95, 1.0, 30, 0.6, 85, 3, 2, true, false);
 			case "Custom" -> new Profile(range.value, cooldown.value, rotationSpeed.value, jitter.value, fov.value,
 				missChance.value / 100.0, extraDelay.i(), lookAt.value, throughWalls.value);
 			default -> new Profile(3.0, 0.95, 32, 0.6, 110, 3, 1, true, false);
