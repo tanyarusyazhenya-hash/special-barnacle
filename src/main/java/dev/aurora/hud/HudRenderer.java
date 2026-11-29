@@ -186,6 +186,14 @@ public final class HudRenderer {
 				left.add(w.type() + " §7" + dist + "m  " + w.x() + " " + w.y() + " " + w.z());
 			}
 		}
+		if (h.keybinds.value) {
+			for (Module m : ModuleManager.all()) {
+				if (m.hasToggle() && m.bind.key >= 0) {
+					String kn = com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(m.bind.key).getDisplayName().getString();
+					left.add((m.isEnabled() ? "§a" : "§7") + m.name + " §8[" + kn + "]");
+				}
+			}
+		}
 		int ly = Math.max(topLeftY + 4, gh / 2 - left.size() * (ROW_H + 1) / 2);
 		int li = 0;
 		for (String line : left) {

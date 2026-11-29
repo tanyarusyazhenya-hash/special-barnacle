@@ -40,6 +40,11 @@ public final class CombatUtil {
 
 	private CombatUtil() {}
 
+	/** True for fake players when AntiBot is on. */
+	public static boolean isBot(Player p) {
+		return ModuleManager.antiBot != null && ModuleManager.antiBot.isEnabled() && ModuleManager.antiBot.isBot(p);
+	}
+
 	/** Distance from the viewer's eyes to the closest point of the target's hitbox. */
 	public static double reach(Entity from, Entity to) {
 		Vec3 eye = from.getEyePosition();
@@ -62,7 +67,7 @@ public final class CombatUtil {
 				continue;
 			}
 			if (le instanceof Player p) {
-				if (!players || p.isSpectator() || ModuleManager.friends.isFriend(p)) {
+				if (!players || p.isSpectator() || ModuleManager.friends.isFriend(p) || isBot(p)) {
 					continue;
 				}
 				if (!invisible && p.isInvisible()) {
@@ -103,7 +108,7 @@ public final class CombatUtil {
 				continue;
 			}
 			if (le instanceof Player p) {
-				if (!players || p.isSpectator() || ModuleManager.friends.isFriend(p)) {
+				if (!players || p.isSpectator() || ModuleManager.friends.isFriend(p) || isBot(p)) {
 					continue;
 				}
 			} else if (le instanceof Enemy) {

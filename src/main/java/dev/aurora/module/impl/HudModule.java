@@ -27,6 +27,7 @@ public class HudModule extends Module {
 	public final BoolSetting armor = add(new BoolSetting("Armor", true));
 	public final BoolSetting effects = add(new BoolSetting("Potion Effects", true));
 	public final BoolSetting nearby = add(new BoolSetting("Nearby Players", true));
+	public final BoolSetting keybinds = add(new BoolSetting("Keybind List", false));
 	public final BoolSetting waypointList = add(new BoolSetting("Waypoint List", true));
 	public final NumberSetting waypointCount = add(new NumberSetting("Waypoints Shown", 4, 1, 10, 1));
 

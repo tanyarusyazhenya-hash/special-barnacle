@@ -44,6 +44,7 @@ public class KillAura extends Module {
 	public final BoolSetting invisible = add(new BoolSetting("Invisible Players", true));
 	public final ModeSetting sort = add(new ModeSetting("Priority", "Distance", "Distance", "Health"));
 	public final BoolSetting weaponOnly = add(new BoolSetting("Only With Weapon", true));
+	public final BoolSetting critsOnly = add(new BoolSetting("Crits Only (hit while falling)", false));
 	public final BoolSetting whileUsing = add(new BoolSetting("Attack While Using Item", false));
 
 	// Custom preset values
@@ -62,6 +63,7 @@ public class KillAura extends Module {
 	private int offsetTicks;
 	private int attackDelay;
 	private double needed = 1.0;
+	private int reaction;
 
 	public KillAura() {
 		super("KillAura", "Attacks targets in reach, with human-like presets", Category.COMBAT);
@@ -138,7 +140,11 @@ public class KillAura extends Module {
 		LivingEntity target = list.get(0);
 		AABB box = target.getBoundingBox();
 
-		if (target != lastTarget || offsetTicks-- <= 0) {
+		boolean fresh = target != lastTarget;
+		if (fresh) {
+			reaction = reactionTicks(rnd);
+		}
+		if (fresh || offsetTicks-- <= 0) {
 			lastTarget = target;
 			offsetTicks = 8 + rnd.nextInt(12);
 			aimOffset = new Vec3(
@@ -158,8 +164,15 @@ public class KillAura extends Module {
 			turnHuman(mc, p, rot, step);
 		}
 
+		if (reaction > 0) {
+			reaction--;
+			return;
+		}
 		if (attackDelay > 0) {
 			attackDelay--;
+			return;
+		}
+		if (critsOnly.value && (p.onGround() || p.fallDistance <= 0.0f || p.isInWater() || p.onClimbable())) {
 			return;
 		}
 		if (pr.lookAt()) {
@@ -180,6 +193,17 @@ public class KillAura extends Module {
 		}
 		mc.gameMode.attack(p, target);
 		p.swing(InteractionHand.MAIN_HAND);
+	}
+
+	/** Human reaction time after a new target shows up: turn first, hit a few ticks later. */
+	private int reactionTicks(ThreadLocalRandom rnd) {
+		return switch (preset.get()) {
+			case "Strict", "SpookyTime" -> 3 + rnd.nextInt(4);
+			case "Legit", "HolyWorld" -> 2 + rnd.nextInt(3);
+			case "FunTime" -> 1 + rnd.nextInt(3);
+			case "Grim" -> 1 + rnd.nextInt(2);
+			default -> 0;
+		};
 	}
 
 	/** Turns toward the target by at most step degrees, in steps a real mouse at your sensitivity could make. */
