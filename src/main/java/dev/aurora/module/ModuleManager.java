@@ -26,6 +26,8 @@ import dev.aurora.module.impl.Particles;
 import dev.aurora.module.impl.CustomCrosshair;
 import dev.aurora.module.impl.PopCounter;
 import dev.aurora.module.impl.FpsBoost;
+import dev.aurora.module.impl.Cosmetics;
+import dev.aurora.module.impl.Nuker;
 import dev.aurora.module.impl.TimeChanger;
 import dev.aurora.module.impl.TriggerBot;
 import dev.aurora.module.impl.Hitboxes;
@@ -90,6 +92,8 @@ public final class ModuleManager {
 	public static PopCounter popCounter;
 	public static TimeChanger timeChanger;
 	public static FpsBoost fpsBoost;
+	public static Nuker nuker;
+	public static Cosmetics cosmetics;
 	public static CustomCrosshair crosshair;
 	public static TargetAura targetAura;
 	public static Hitboxes hitboxes;
@@ -134,6 +138,8 @@ public final class ModuleManager {
 		popCounter = new PopCounter();
 		timeChanger = new TimeChanger();
 		fpsBoost = new FpsBoost();
+		nuker = new Nuker();
+		cosmetics = new Cosmetics();
 		crosshair = new CustomCrosshair();
 		targetAura = new TargetAura();
 		hitboxes = new Hitboxes();
@@ -166,6 +172,8 @@ public final class ModuleManager {
 		MODULES.add(particles);
 		MODULES.add(timeChanger);
 		MODULES.add(fpsBoost);
+		MODULES.add(nuker);
+		MODULES.add(cosmetics);
 		MODULES.add(crosshair);
 		MODULES.add(hitboxes);
 		MODULES.add(predictions);
