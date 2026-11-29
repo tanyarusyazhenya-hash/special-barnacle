@@ -236,7 +236,7 @@ public class ClickGuiScreen extends Screen {
 			}
 		});
 		int sx = x0 + 84;
-		int sw = Math.max(60, Math.min(150, bx - 72 - sx - 6));
+		int sw = Math.max(60, Math.min(150, bx - 72 - 40 - sx - 6));
 		GuiUtil.rrect(g, sx, by, sw, 16, 4, c(searchFocused ? accent : 0xFFFFFF, searchFocused ? 0.6f : 0.12f));
 		GuiUtil.rrect(g, sx + 1, by + 1, sw - 2, 14, 3, c(0x101013, 1f));
 		if (search.length() == 0 && !searchFocused) {
@@ -261,6 +261,15 @@ public class ClickGuiScreen extends Screen {
 		addRegion(gx, by, 60, 16, (clickX, clickY, button) -> {
 			if (button == 0) {
 				minecraft.setScreen(new GroupsScreen(this));
+			}
+		});
+		int ax = gx - 36;
+		boolean hoverAi = hit(mx, my, ax, by, 30, 16);
+		GuiUtil.rrect(g, ax, by, 30, 16, 6, c(accent, hoverAi ? 0.55f : 0.30f));
+		g.drawString(font, "AI", ax + 15 - font.width("AI") / 2, by + 4, c(0xFFFFFF, 1f), false);
+		addRegion(ax, by, 30, 16, (clickX, clickY, button) -> {
+			if (button == 0) {
+				minecraft.setScreen(new AssistantScreen(this, FOCUS.get(selected), false));
 			}
 		});
 		addRegion(bx, by, 16, 16, (clickX, clickY, button) -> {
@@ -456,6 +465,15 @@ public class ClickGuiScreen extends Screen {
 			return;
 		}
 		g.drawString(font, fm.name, rx + 12, cardY + 8, c(0xFFFFFF, 1f), false);
+		int qx = rx + 12 + font.width(fm.name) + 6;
+		boolean hoverQ = hit(mx, my, qx, cardY + 6, 12, 12);
+		GuiUtil.rrect(g, qx, cardY + 6, 12, 12, 6, c(accent, hoverQ ? 0.55f : 0.28f));
+		g.drawString(font, "?", qx + 6 - font.width("?") / 2, cardY + 8, c(0xFFFFFF, 1f), false);
+		addRegion(qx, cardY + 6, 12, 12, (clickX, clickY, button) -> {
+			if (button == 0) {
+				minecraft.setScreen(new AssistantScreen(this, fm, true));
+			}
+		});
 		int descW = rightW - 24 - (fm.hasToggle() ? 36 : 0);
 		g.drawString(font, trim(font, fm.description, descW), rx + 12, cardY + 20, c(DIM, 1f), false);
 		if (fm.hasToggle()) {
