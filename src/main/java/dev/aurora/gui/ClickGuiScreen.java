@@ -42,9 +42,9 @@ import java.util.Set;
  * Drag the title bar to move the window. The "-" button collapses it. Scroll over a card to scroll.
  */
 public class ClickGuiScreen extends Screen {
-	private static final int TB = 28; // title bar height
-	private static final int SB = 92; // sidebar width
-	private static final int ROW = 22; // module row height
+	private static final int TB = 12; // top margin (drag strip)
+	private static final int SB = 124; // sidebar width
+	private static final int ROW = 40; // module card height
 	private static final int TEXT = 0xD2D2D8;
 	private static final int DIM = 0x7C7C86;
 
@@ -137,8 +137,8 @@ public class ClickGuiScreen extends Screen {
 			centeredScaled(g, font, credit, width / 2, 35 + slide, 1f, c(0x9A9AA4, 1f));
 		}
 
-		winW = Mth.clamp((int) (width * 0.8), 400, 620);
-		winH = Mth.clamp((int) (height * 0.8), 240, 360);
+		winW = Mth.clamp((int) (width * 0.78), 500, 700);
+		winH = Mth.clamp((int) (height * 0.86), 280, 400);
 		if (winX == Integer.MIN_VALUE) {
 			winX = (width - winW) / 2;
 			winY = (height - winH) / 2;
@@ -165,6 +165,9 @@ public class ClickGuiScreen extends Screen {
 			g.fillGradient(x0 + 2, y0 + TB + 1, x0 + winW - 2, y0 + curH - 3, c(accent, 0f), c(accent, 0.07f));
 		}
 
+		if (curH > TB + 30) {
+			sparkles(g, accent, curH);
+		}
 		renderTitleBar(g, font, mx, my, accent);
 
 		if (minAnim > 0.02f) {
@@ -193,41 +196,15 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void renderTitleBar(GuiGraphics g, Font font, int mx, int my, int accent) {
-		GuiUtil.rrect(g, x0, y0, winW, TB, 10, c(0x101013, 1f));
-		g.fill(x0, y0 + TB - 7, x0 + winW, y0 + TB, c(0x111114, 1f));
+		// no title bar: an accent line on the top edge, a drag strip and a small close button
 		if (ModuleManager.ui.gradient.value) {
-			for (int i = 0; i < winW - 2; i++) {
-				g.fill(x0 + 1 + i, y0 + TB, x0 + 2 + i, y0 + TB + 2, c(ModuleManager.ui.gradientAt(i / (float) (winW - 2)), 0.9f));
+			for (int i = 0; i < winW - 28; i++) {
+				g.fill(x0 + 14 + i, y0, x0 + 15 + i, y0 + 2,
+					c(ModuleManager.ui.gradientAt(i / (float) (winW - 28)), 0.9f));
 			}
 		} else {
-			g.fill(x0 + 1, y0 + TB, x0 + winW - 1, y0 + TB + 1, c(0xFFFFFF, 0.06f));
+			g.fill(x0 + 14, y0, x0 + winW - 14, y0 + 2, c(accent, 0.8f));
 		}
-
-		logo(g, font, x0 + 12, y0 + 7, accent);
-		g.drawString(font, "aurora", x0 + 32, y0 + 10, c(0xFFFFFF, 1f), false);
-
-		// minimize and close
-		int bx = x0 + winW - 48;
-		int by = y0 + 6;
-		boolean hoverMin = hit(mx, my, bx, by, 16, 16);
-		boolean hoverClose = hit(mx, my, bx + 22, by, 16, 16);
-		if (hoverMin) {
-			GuiUtil.rrect(g, bx, by, 16, 16, 4, c(0xFFFFFF, 0.08f));
-		}
-		if (hoverClose) {
-			GuiUtil.rrect(g, bx + 22, by, 16, 16, 4, c(0xFFFFFF, 0.08f));
-		}
-		int minColor = c(hoverMin ? 0xFFFFFF : accent, 1f);
-		g.fill(bx + 3, by + 8, bx + 13, by + 10, minColor);
-		int cx = bx + 22 + 4;
-		int cy = by + 4;
-		int closeColor = c(hoverClose ? 0xFFFFFF : accent, 1f);
-		for (int i = 0; i < 8; i++) {
-			g.fill(cx + i, cy + i, cx + i + 2, cy + i + 1, closeColor);
-			g.fill(cx + 7 - i, cy + i, cx + 9 - i, cy + i + 1, closeColor);
-		}
-
-		// regions: title bar drag first so the buttons win where they overlap
 		addRegion(x0, y0, winW, TB, (clickX, clickY, button) -> {
 			if (button == 0) {
 				movingWindow = true;
@@ -235,53 +212,37 @@ public class ClickGuiScreen extends Screen {
 				moveDy = (int) clickY - winY;
 			}
 		});
-		int sx = x0 + 84;
-		int sw = Math.max(60, Math.min(150, bx - 72 - 40 - sx - 6));
-		GuiUtil.rrect(g, sx, by, sw, 16, 4, c(searchFocused ? accent : 0xFFFFFF, searchFocused ? 0.6f : 0.12f));
-		GuiUtil.rrect(g, sx + 1, by + 1, sw - 2, 14, 3, c(0x101013, 1f));
-		if (search.length() == 0 && !searchFocused) {
-			g.drawString(font, "Search modules...", sx + 6, by + 4, c(0x6A6A74, 1f), false);
-		} else {
-			boolean caret = searchFocused && (System.currentTimeMillis() / 500) % 2 == 0;
-			g.drawString(font, font.plainSubstrByWidth(search.toString(), sw - 14) + (caret ? "_" : ""), sx + 6,
-				by + 4, c(0xFFFFFF, 1f), false);
+		int bx = x0 + winW - 18;
+		int by = y0 + 3;
+		boolean hoverClose = hit(mx, my, bx, by, 12, 12);
+		if (hoverClose) {
+			GuiUtil.rrect(g, bx, by, 12, 12, 6, c(0xFF5555, 0.35f));
 		}
-		addRegion(sx, by, sw, 16, (clickX, clickY, button) -> {
-			if (button == 0) {
-				searchFocused = true;
-			} else if (button == 1) {
-				search.setLength(0);
-				listScroll = 0;
-			}
-		});
-		int gx = bx - 66;
-		boolean hoverGroups = hit(mx, my, gx, by, 60, 16);
-		GuiUtil.rrect(g, gx, by, 60, 16, 4, c(accent, hoverGroups ? 0.35f : 0.18f));
-		g.drawString(font, "Groups", gx + 30 - font.width("Groups") / 2, by + 4, c(0xFFFFFF, 1f), false);
-		addRegion(gx, by, 60, 16, (clickX, clickY, button) -> {
-			if (button == 0) {
-				minecraft.setScreen(new GroupsScreen(this));
-			}
-		});
-		int ax = gx - 36;
-		boolean hoverAi = hit(mx, my, ax, by, 30, 16);
-		GuiUtil.rrect(g, ax, by, 30, 16, 6, c(accent, hoverAi ? 0.55f : 0.30f));
-		g.drawString(font, "AI", ax + 15 - font.width("AI") / 2, by + 4, c(0xFFFFFF, 1f), false);
-		addRegion(ax, by, 30, 16, (clickX, clickY, button) -> {
-			if (button == 0) {
-				minecraft.setScreen(new AssistantScreen(this, FOCUS.get(selected), false));
-			}
-		});
-		addRegion(bx, by, 16, 16, (clickX, clickY, button) -> {
-			if (button == 0) {
-				minimized = !minimized;
-			}
-		});
-		addRegion(bx + 22, by, 16, 16, (clickX, clickY, button) -> {
+		int cc = c(hoverClose ? 0xFFFFFF : 0x8A8A94, 1f);
+		for (int i = 0; i < 6; i++) {
+			g.fill(bx + 3 + i, by + 3 + i, bx + 4 + i, by + 4 + i, cc);
+			g.fill(bx + 8 - i, by + 3 + i, bx + 9 - i, by + 4 + i, cc);
+		}
+		addRegion(bx, by, 12, 12, (clickX, clickY, button) -> {
 			if (button == 0) {
 				onClose();
 			}
 		});
+	}
+
+	/** Slow drifting sparkles in the window background. */
+	private void sparkles(GuiGraphics g, int accent, int curH) {
+		long t = System.currentTimeMillis();
+		for (int i = 0; i < 22; i++) {
+			double fx = (i * 0.6180339887) % 1.0;
+			double fy = ((i * 0.3819660113) + t * 0.000012 * (1 + i % 3)) % 1.0;
+			int px = x0 + 8 + (int) (fx * (winW - 16));
+			int py = y0 + 8 + (int) (fy * (curH - 16));
+			float a = (float) (0.10 + 0.14 * (0.5 + 0.5 * Math.sin(t / 500.0 + i * 1.7)));
+			int col = c(i % 4 == 0 ? accent : 0xFFFFFF, a);
+			g.fill(px, py - 1, px + 1, py + 2, col);
+			g.fill(px - 1, py, px + 2, py + 1, col);
+		}
 	}
 
 	private void logo(GuiGraphics g, Font font, int x, int y, int accent) {
@@ -292,59 +253,76 @@ public class ClickGuiScreen extends Screen {
 	// ------------------------------------------------------------------ sidebar
 
 	private void renderSidebar(GuiGraphics g, Font font, int mx, int my, int accent) {
-		g.fill(x0 + SB, y0 + TB + 1, x0 + SB + 1, y0 + winH - 4, c(0xFFFFFF, 0.05f));
+		int x = x0 + 8;
+		int w = SB - 16;
+		GuiUtil.rrect(g, x, y0 + TB, w, winH - TB - 8, 10, c(0xFFFFFF, 0.035f));
 
-		int y = y0 + TB + 10;
-		for (Category cat : Category.values()) {
-			if (cat == Category.CLIENT) {
-				continue;
-			}
-			sidebarItem(g, font, cat, y, mx, my, accent);
-			y += 26;
-		}
+		// logo and name
+		int cx = x + w / 2;
+		int ly = y0 + TB + 8;
+		GuiUtil.rrect(g, cx - 13, ly, 26, 26, 8, c(accent, 0.25f));
+		GuiUtil.rrect(g, cx - 11, ly + 2, 22, 22, 7, c(accent, 1f));
+		g.pose().pushMatrix();
+		g.pose().translate(cx - 4, ly + 6);
+		g.pose().scale(1.5f, 1.5f);
+		g.drawString(font, Component.literal("A").withStyle(ChatFormatting.BOLD), 0, 0, c(0x0C0C0E, 1f), false);
+		g.pose().popMatrix();
+		g.drawString(font, Component.literal("Aurora").withStyle(ChatFormatting.BOLD), cx - font.width("Aurora") / 2 - 1,
+			ly + 31, c(0xFFFFFF, 1f), false);
 
-		y += 4;
-		g.fill(x0 + 10, y, x0 + SB - 10, y + 1, c(0xFFFFFF, 0.08f));
-		g.fill(x0 + 10, y, x0 + 38, y + 1, c(accent, 0.9f));
-		y += 9;
-		sidebarItem(g, font, Category.CLIENT, y, mx, my, accent);
-
-		// footer
-		int fx = x0 + 8;
-		int fy = y0 + winH - 38;
-		int fw = SB - 16;
-		GuiUtil.rrect(g, fx, fy, fw, 30, 5, c(0xFFFFFF, 0.04f));
-		logo(g, font, fx + 6, fy + 8, accent);
-		g.drawString(font, "Aurora", fx + 26, fy + 7, c(0xE8E8EE, 1f), false);
-		g.drawString(font, "v0.3.0 ♥", fx + 26, fy + 17, c(DIM, 1f), false);
-	}
-
-	private void sidebarItem(GuiGraphics g, Font font, Category cat, int y, int mx, int my, int accent) {
-		int x = x0 + 6;
-		int w = SB - 12;
-		int h = 24;
-		boolean sel = cat == selected;
-		boolean hover = hit(mx, my, x, y, w, h);
-
-		if (sel) {
-			for (int i = 0; i < w; i++) {
-				g.fill(x + i, y, x + i + 1, y + h, c(accent, 0.34f * (1f - i / (float) w)));
-			}
-			g.fill(x, y + 2, x + 2, y + h - 2, c(accent, 1f));
-		} else if (hover) {
-			GuiUtil.rrect(g, x, y, w, h, 4, c(0xFFFFFF, 0.05f));
-		}
-
-		int tint = sel ? accent : (hover ? 0xB4B4BE : 0x8A8A94);
-		icon(g, cat, x + 12, y + 7, tint);
-		String label = cat == Category.CLIENT ? "Settings" : cat.label;
-		g.drawString(font, label, x + 30, y + 8, c(sel ? 0xFFFFFF : (hover ? 0xD0D0D8 : 0x9A9AA4), 1f), false);
-
-		addRegion(x, y, w, h, (clickX, clickY, button) -> {
-			if (button == 0) {
-				selected = cat;
+		int y = ly + 46;
+		boolean searchOn = searchFocused || search.length() > 0;
+		navItem(g, font, "Search", null, "?", y, searchOn, mx, my, accent, () -> {
+			searchFocused = true;
+			listScroll = 0;
+		});
+		y += 23;
+		for (Category cat : new Category[]{Category.COMBAT, Category.RENDER, Category.WORLD, Category.UTILITY, Category.HUD}) {
+			final Category cc = cat;
+			navItem(g, font, cat.label, cat, null, y, !searchOn && cat == selected, mx, my, accent, () -> {
+				selected = cc;
+				search.setLength(0);
 				listScroll = 0;
 				settScroll = 0;
+			});
+			y += 23;
+		}
+		y += 4;
+		navItem(g, font, "Groups", null, "G", y, false, mx, my, accent, () -> minecraft.setScreen(new GroupsScreen(this)));
+		y += 23;
+		navItem(g, font, "Assistant", null, "AI", y, false, mx, my, accent,
+			() -> minecraft.setScreen(new AssistantScreen(this, FOCUS.get(selected), false)));
+		y += 23;
+		navItem(g, font, "Theme", Category.CLIENT, null, y, !searchOn && selected == Category.CLIENT, mx, my, accent, () -> {
+			selected = Category.CLIENT;
+			search.setLength(0);
+			listScroll = 0;
+			settScroll = 0;
+		});
+	}
+
+	private void navItem(GuiGraphics g, Font font, String label, Category iconCat, String glyph, int y, boolean sel, int mx,
+						 int my, int accent, Runnable action) {
+		int x = x0 + 14;
+		int w = SB - 28;
+		int h = 20;
+		boolean hover = hit(mx, my, x, y, w, h);
+		if (sel) {
+			GuiUtil.rrect(g, x, y, w, h, 8, c(accent, 0.28f));
+			GuiUtil.rrect(g, x, y + 5, 2, h - 10, 1, c(accent, 1f));
+		} else {
+			GuiUtil.rrect(g, x, y, w, h, 8, c(0xFFFFFF, hover ? 0.09f : 0.045f));
+		}
+		int tint = sel ? accent : (hover ? 0xD0D0D8 : 0x9A9AA4);
+		if (iconCat != null) {
+			icon(g, iconCat, x + 8, y + 5, tint);
+		} else {
+			g.drawString(font, glyph, x + 13 - font.width(glyph) / 2, y + 6, c(tint, 1f), false);
+		}
+		g.drawString(font, label, x + 26, y + 6, c(sel ? 0xFFFFFF : (hover ? 0xE0E0E6 : 0xB4B4BE), 1f), false);
+		addRegion(x, y, w, h, (clickX, clickY, button) -> {
+			if (button == 0) {
+				action.run();
 			}
 		});
 	}
@@ -402,20 +380,41 @@ public class ClickGuiScreen extends Screen {
 		int cardY = y0 + TB + 8;
 		int cardH = winH - TB - 16;
 		int contentW = winW - SB - 16;
-		int leftW = (int) (contentW * 0.36f);
+		int leftW = (int) (contentW * 0.46f);
 		int lx = x0 + SB + 8;
 		int rx = lx + leftW + 8;
 		int rightW = contentW - leftW - 8;
 		listRect = new int[]{lx, cardY, leftW, cardH};
 		settRect = new int[]{rx, cardY, rightW, cardH};
 
-		// ---- module list card
-		card(g, lx, cardY, leftW, cardH);
-		icon(g, selected, lx + 10, cardY + 8, accent);
+		// ---- module list column
 		boolean searching = search.length() > 0;
-		String title = searching ? "Search" : selected == Category.CLIENT ? "Settings" : selected.label;
-		g.drawString(font, title, lx + 26, cardY + 9, c(0xFFFFFF, 1f), false);
-		g.fill(lx + 8, cardY + 24, lx + leftW - 8, cardY + 25, c(0xFFFFFF, 0.07f));
+		boolean searchOpen = searching || searchFocused;
+		String title = searching ? "Search" : selected == Category.CLIENT ? "Theme and settings" : selected.label;
+		g.drawString(font, "Category: " + title, lx + 4, cardY + 2, c(accent, 1f), false);
+
+		int boxY = cardY + 14;
+		int top = cardY + 16;
+		if (searchOpen) {
+			GuiUtil.rrect(g, lx, boxY, leftW, 18, 8, c(searchFocused ? accent : 0xFFFFFF, searchFocused ? 0.55f : 0.12f));
+			GuiUtil.rrect(g, lx + 1, boxY + 1, leftW - 2, 16, 7, c(0x101013, 1f));
+			boolean caret = searchFocused && (System.currentTimeMillis() / 500) % 2 == 0;
+			if (search.length() == 0 && !searchFocused) {
+				g.drawString(font, "Search modules...", lx + 8, boxY + 5, c(0x6A6A74, 1f), false);
+			} else {
+				g.drawString(font, font.plainSubstrByWidth(search.toString(), leftW - 18) + (caret ? "_" : ""), lx + 8,
+					boxY + 5, c(0xFFFFFF, 1f), false);
+			}
+			addRegion(lx, boxY, leftW, 18, (clickX, clickY, button) -> {
+				if (button == 0) {
+					searchFocused = true;
+				} else if (button == 1) {
+					search.setLength(0);
+					listScroll = 0;
+				}
+			});
+			top = boxY + 22;
+		}
 
 		List<Module> mods;
 		if (searching) {
@@ -430,16 +429,12 @@ public class ClickGuiScreen extends Screen {
 			mods = ModuleManager.byCategory(selected);
 		}
 		Module focus = FOCUS.get(selected);
-		if (focus == null || !mods.contains(focus)) {
-			focus = mods.isEmpty() ? null : mods.get(0);
-			if (focus != null) {
-				FOCUS.put(selected, focus);
-			}
+		if (focus != null && !mods.contains(focus)) {
+			focus = null;
 		}
 
-		int top = cardY + 28;
-		int bottom = cardY + cardH - 16;
-		listContent = mods.size() * ROW + 4;
+		int bottom = cardY + cardH;
+		listContent = mods.size() * (ROW + 4) + 4;
 		listScroll = Mth.clamp(listScroll, 0f, Math.max(0, listContent - (bottom - top)));
 
 		int prevTop = clipTop, prevBottom = clipBottom;
@@ -449,19 +444,31 @@ public class ClickGuiScreen extends Screen {
 		int y = top - Math.round(listScroll);
 		for (Module m : mods) {
 			moduleRow(g, font, m, m == focus, lx, leftW, y, mx, my, accent, selected);
-			y += ROW;
+			y += ROW + 4;
 		}
 		g.disableScissor();
 		clipTop = prevTop;
 		clipBottom = prevBottom;
-		scrollbar(g, lx + leftW - 4, top, bottom - top, listContent, listScroll, accent);
-		g.drawString(font, "L: toggle  R: options", lx + 10, cardY + cardH - 12, c(0x5A5A64, 1f), false);
+		scrollbar(g, lx + leftW - 3, top, bottom - top, listContent, listScroll, accent);
 
 		// ---- settings card
 		card(g, rx, cardY, rightW, cardH);
 		final Module fm = focus;
 		if (fm == null) {
-			g.drawString(font, "Nothing here yet", rx + 12, cardY + 12, c(DIM, 1f), false);
+			int mx2 = rx + rightW / 2;
+			int my2 = cardY + cardH / 2 - 14;
+			GuiUtil.rrect(g, mx2 - 22, my2 - 22, 44, 44, 14, c(accent, 0.18f));
+			GuiUtil.rrect(g, mx2 - 17, my2 - 17, 34, 34, 11, c(accent, 0.9f));
+			g.pose().pushMatrix();
+			g.pose().translate(mx2 - 7, my2 - 11);
+			g.pose().scale(2.2f, 2.2f);
+			g.drawString(font, Component.literal("A").withStyle(ChatFormatting.BOLD), 0, 0, c(0x0C0C0E, 1f), false);
+			g.pose().popMatrix();
+			String t1 = "No module selected";
+			String t2 = "Click a card to switch it, the gear to open options";
+			g.drawString(font, t1, mx2 - font.width(t1) / 2, my2 + 30, c(0xFFFFFF, 1f), false);
+			g.drawString(font, trim(font, t2, rightW - 16), mx2 - font.width(trim(font, t2, rightW - 16)) / 2, my2 + 43,
+				c(DIM, 1f), false);
 			return;
 		}
 		g.drawString(font, fm.name, rx + 12, cardY + 8, c(0xFFFFFF, 1f), false);
@@ -540,32 +547,46 @@ public class ClickGuiScreen extends Screen {
 	private void moduleRow(GuiGraphics g, Font font, Module m, boolean isFocus, int lx, int leftW, int y, int mx, int my,
 						   int accent, Category cat) {
 		m.enableAnim += ((m.isEnabled() ? 1f : 0f) - m.enableAnim) * 0.2f;
-		boolean hover = hit(mx, my, lx + 4, y, leftW - 8, ROW - 2);
+		int cw = leftW - 8;
+		int cx = lx + 2;
+		int ch = ROW;
+		boolean hover = hit(mx, my, cx, y, cw, ch);
 
+		GuiUtil.rrect(g, cx, y, cw, ch, 9, c(0xFFFFFF, hover ? 0.075f : 0.045f));
 		if (m.enableAnim > 0.02f) {
-			GuiUtil.rrect(g, lx + 4, y, leftW - 8, ROW - 2, 6, c(accent, 0.16f * m.enableAnim));
+			GuiUtil.rrect(g, cx, y, cw, ch, 9, c(accent, 0.12f * m.enableAnim));
 		}
 		if (isFocus) {
-			GuiUtil.rrect(g, lx + 4, y, leftW - 8, ROW - 2, 6, c(0xFFFFFF, 0.06f));
-			GuiUtil.rrect(g, lx + 5, y + 4, 2, ROW - 10, 1, c(accent, 1f));
-		} else if (hover) {
-			GuiUtil.rrect(g, lx + 4, y, leftW - 8, ROW - 2, 6, c(0xFFFFFF, 0.05f));
+			GuiUtil.rrect(g, cx - 1, y - 1, cw + 2, ch + 2, 10, c(accent, 0.5f));
+			GuiUtil.rrect(g, cx, y, cw, ch, 9, c(0x15151A, 0.97f));
+			if (m.enableAnim > 0.02f) {
+				GuiUtil.rrect(g, cx, y, cw, ch, 9, c(accent, 0.12f * m.enableAnim));
+			}
 		}
 
-		int tc = m.hasToggle() ? ColorUtil.lerp(0x8E8E98, 0xFFFFFF, m.enableAnim) : 0xFFFFFF;
-		g.drawString(font, m.name, lx + 14, y + 6, c(tc, 1f), false);
+		int tc = m.hasToggle() ? ColorUtil.lerp(0xC4C4CE, 0xFFFFFF, m.enableAnim) : 0xFFFFFF;
+		g.drawString(font, Component.literal(m.name).withStyle(ChatFormatting.BOLD), cx + 8, y + 5, c(tc, 1f), false);
+		int textW = cw - 16 - 52;
+		List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(m.description), textW);
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			g.drawString(font, lines.get(i), cx + 8, y + 17 + i * 10, c(DIM, 1f), false);
+		}
+
+		// gear (opens the settings) and the switch
+		int sx = cx + cw - 8 - 28;
+		boolean hoverGear = hit(mx, my, sx - 18, y + 4, 14, 14);
+		icon(g, Category.CLIENT, sx - 16, y + 6, hoverGear || isFocus ? accent : 0x8A8A94);
 		if (m.hasToggle()) {
-			toggle(g, lx + leftW - 10 - 28, y + 3, m.enableAnim, accent);
-		} else {
-			g.drawString(font, ">", lx + leftW - 16, y + 6, c(DIM, 1f), false);
+			toggle(g, sx, y + 5, m.enableAnim, accent);
 		}
-
-		addRegion(lx + 4, y, leftW - 8, ROW - 2, (clickX, clickY, button) -> {
+		addRegion(cx, y, cw, ch, (clickX, clickY, button) -> {
 			if (FOCUS.get(cat) != m) {
 				settScroll = 0;
 			}
 			FOCUS.put(cat, m);
-			if (button == 0 && m.hasToggle()) {
+			if (button == 0 && m.hasToggle() && clickX < sx - 18) {
+				m.toggle();
+			} else if (button == 0 && m.hasToggle() && clickX >= sx - 2) {
 				m.toggle();
 			}
 		});
