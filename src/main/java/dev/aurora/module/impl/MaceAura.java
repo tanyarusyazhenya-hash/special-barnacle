@@ -406,21 +406,18 @@ public class MaceAura extends Module {
 	}
 
 	/** Eased turning: covers part of the remaining angle each tick, capped by Turn Speed, so aim never snaps. */
+	private final dev.aurora.util.Aim aimer = new dev.aurora.util.Aim();
+
 	private void aim(LocalPlayer p, float[] rot) {
 		float cap = turnSpeed.f() * (profile.is("Strict") ? 0.7f : 1f);
-		float dy = net.minecraft.util.Mth.wrapDegrees(rot[0] - p.getYRot());
-		float dp = rot[1] - p.getXRot();
-		float my = net.minecraft.util.Mth.clamp(dy * 0.4f, -cap, cap);
-		float mp = net.minecraft.util.Mth.clamp(dp * 0.4f, -cap, cap);
-		if (!profile.is("Off")) {
-			// round to steps a real mouse at your sensitivity can make (the "GCD" that aim checks look for)
-			double sens = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
-			double gcd = sens * sens * sens * 8.0 * 0.15;
-			my = (float) (Math.round(my / gcd) * gcd);
-			mp = (float) (Math.round(mp / gcd) * gcd);
+		if (profile.is("Off")) {
+			float dy = net.minecraft.util.Mth.wrapDegrees(rot[0] - p.getYRot());
+			float dp = rot[1] - p.getXRot();
+			p.setYRot(p.getYRot() + net.minecraft.util.Mth.clamp(dy * 0.4f, -cap, cap));
+			p.setXRot(net.minecraft.util.Mth.clamp(p.getXRot() + net.minecraft.util.Mth.clamp(dp * 0.4f, -cap, cap), -90f, 90f));
+			return;
 		}
-		p.setYRot(p.getYRot() + my);
-		p.setXRot(net.minecraft.util.Mth.clamp(p.getXRot() + mp, -90f, 90f));
+		aimer.turn(p, rot, cap, true);
 	}
 
 	/** Legit / Strict: a small chance to skip a swing, so hits are not perfectly regular. */

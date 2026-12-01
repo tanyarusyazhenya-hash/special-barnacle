@@ -64,6 +64,7 @@ public class KillAura extends Module {
 	private int attackDelay;
 	private double needed = 1.0;
 	private int reaction;
+	private final dev.aurora.util.Aim aimer = new dev.aurora.util.Aim();
 
 	public KillAura() {
 		super("KillAura", "Attacks targets in reach, with human-like presets", Category.COMBAT);
@@ -143,6 +144,7 @@ public class KillAura extends Module {
 		boolean fresh = target != lastTarget;
 		if (fresh) {
 			reaction = reactionTicks(rnd);
+			aimer.newTarget();
 		}
 		if (fresh || offsetTicks-- <= 0) {
 			lastTarget = target;
@@ -161,7 +163,7 @@ public class KillAura extends Module {
 			rot[0] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * pr.jitter());
 			rot[1] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * pr.jitter());
 			float step = (float) (pr.speed() * (0.7 + rnd.nextDouble() * 0.4));
-			turnHuman(mc, p, rot, step);
+			aimer.turn(p, rot, step, true);
 		}
 
 		if (reaction > 0) {

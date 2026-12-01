@@ -62,10 +62,13 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 		"East", "West"));
 	public final ModeSetting pattern = add(new ModeSetting("Explore Pattern", "Serpentine", "Straight", "Serpentine"));
 	public final ModeSetting level = add(new ModeSetting("Explore Level", "Keep Y", "Keep Y", "Surface"));
+	public final ModeSetting movement = add(new ModeSetting("Movement", "Pathfind", "Pathfind", "Tunnel"));
+	public final BoolSetting builds = add(new BoolSetting("Detect Player-Built Blocks", true));
+	public final NumberSetting buildMin = add(new NumberSetting("Build Block Threshold", 12, 4, 100, 1));
 	public final NumberSetting laneLength = add(new NumberSetting("Lane Length", 1500, 200, 10000, 100));
 	public final NumberSetting chunkRadius = add(new NumberSetting("Scan Radius (chunks)", 10, 2, 32, 1));
-	public final NumberSetting minBlocks = add(new NumberSetting("Min Blocks For Base", 6, 2, 40, 1));
-	public final NumberSetting minStorage = add(new NumberSetting("Min Storage Blocks", 3, 0, 20, 1));
+	public final NumberSetting minBlocks = add(new NumberSetting("Min Blocks For Base", 4, 2, 40, 1));
+	public final NumberSetting minStorage = add(new NumberSetting("Min Storage Blocks", 2, 0, 20, 1));
 	public final BoolSetting storageBlocks = add(new BoolSetting("Chests / Barrels / Shulkers / Hoppers", true));
 	public final BoolSetting utilityBlocks = add(new BoolSetting("Furnaces / Beds / Brewing / Beacons", true));
 	public final BoolSetting enderChests = add(new BoolSetting("Ender Chests", false));
@@ -81,7 +84,7 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 	public final BoolSetting sprint = add(new BoolSetting("Sprint", true));
 	public final BoolSetting stopOnBase = add(new BoolSetting("Stop When Base Found", true));
 	public final BoolSetting walkToFound = add(new BoolSetting("Then Walk To It", true));
-	public final BoolSetting stopOnPlayer = add(new BoolSetting("Stop When Player Near", true));
+	public final BoolSetting stopOnPlayer = add(new BoolSetting("Stop When Player Near", false));
 	public final NumberSetting playerDistance = add(new NumberSetting("Player Distance", 24, 8, 64, 2));
 	public final NumberSetting minHealth = add(new NumberSetting("Stop Below Health", 8, 1, 20, 1));
 	public final ActionSetting clearFound = add(new ActionSetting("Forget Found Bases", this::forget));
@@ -104,12 +107,20 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 	private Vec3 segStart = Vec3.ZERO;
 	private double segLen;
 	private int fails;
+	private int tunnelTicks;
+	private int tickCount;
+	private int buildCursor;
+	private final java.util.Map<Long, Integer> buildCount = new java.util.HashMap<>();
+	private final java.util.Map<Long, Integer> buildSeen = new java.util.HashMap<>();
+	private java.util.Set<Block> unnatural;
 	private int sideStep;
 
 	public BaseFinder() {
 		super("BaseFinder", "Finds probable bases from containers; walks and digs to search for them", Category.WORLD);
 		style = new EspStyle(this);
 		style.range.set(300);
+		buildMin.visibleWhen(() -> builds.value);
+		movement.visibleWhen(() -> mode.is("Explore"));
 		for (var s : new dev.aurora.setting.Setting[]{direction, pattern, level, laneLength}) {
 			s.visibleWhen(() -> mode.is("Explore"));
 		}
@@ -162,6 +173,10 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 			signs.clear();
 			bases.clear();
 			return;
+		}
+		tickCount++;
+		if (builds.value) {
+			scanBuilds(mc);
 		}
 		if (scanTimer-- <= 0) {
 			scanTimer = 20;
@@ -292,6 +307,100 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 				announce(mc, center, count, storage);
 			}
 		}
+		if (builds.value) {
+			for (java.util.Map.Entry<Long, Integer> e : buildCount.entrySet()) {
+				int cx = (int) (e.getKey() >> 32);
+				int cz = (int) (long) e.getKey();
+				int near = 0;
+				int sum = 0;
+				for (java.util.Map.Entry<Long, Integer> o : buildCount.entrySet()) {
+					int ox = (int) (o.getKey() >> 32);
+					int oz = (int) (long) o.getKey();
+					if (Math.abs(ox - cx) <= 2 && Math.abs(oz - cz) <= 2) {
+						near++;
+						sum += o.getValue();
+					}
+				}
+				if (near < 2 && e.getValue() < buildMin.i() * 3) {
+					continue;
+				}
+				double wx = cx * 16 + 8;
+				double wz = cz * 16 + 8;
+				long cell = ((long) Math.floorDiv((int) wx, 40) << 32) ^ (Math.floorDiv((int) wz, 40) & 0xFFFFFFFFL) ^ 0x5A5A5A5AL;
+				if (!cells.add(cell)) {
+					continue;
+				}
+				Vec3 center = new Vec3(wx, mc.player.getY(), wz);
+				bases.add(new Base(center, sum, 0));
+				if (announced.add(cell)) {
+					known.add(center);
+					announce(mc, center, sum, 0);
+				}
+			}
+		}
+	}
+
+	private java.util.Set<Block> unnaturalBlocks() {
+		if (unnatural == null) {
+			unnatural = new HashSet<>();
+			for (Block b : BuiltInRegistries.BLOCK) {
+				String id = BuiltInRegistries.BLOCK.getKey(b).getPath();
+				if (id.contains("concrete") || id.endsWith("glass") || id.endsWith("glass_pane") || id.equals("observer")
+					|| id.endsWith("piston") || id.equals("redstone_lamp") || id.equals("hopper") || id.equals("dropper")
+					|| id.equals("dispenser") || id.equals("tnt") || id.equals("iron_block") || id.equals("gold_block")
+					|| id.equals("diamond_block") || id.equals("emerald_block") || id.equals("netherite_block")
+					|| id.equals("lapis_block") || id.equals("redstone_block") || id.equals("beacon") || id.equals("bricks")
+					|| id.contains("glazed_terracotta") || id.equals("comparator") || id.equals("repeater")
+					|| id.equals("note_block") || id.equals("jukebox") || id.equals("enchanting_table")
+					|| id.equals("anvil") || id.equals("smithing_table") || id.equals("grindstone")) {
+					unnatural.add(b);
+				}
+			}
+		}
+		return unnatural;
+	}
+
+	/** Looks at a few chunks per tick for blocks that do not generate on their own (concrete, glass, pistons, hoppers...). */
+	private void scanBuilds(Minecraft mc) {
+		int r = Math.min(chunkRadius.i(), mc.options.getEffectiveRenderDistance() + 2);
+		int pcx = mc.player.blockPosition().getX() >> 4;
+		int pcz = mc.player.blockPosition().getZ() >> 4;
+		int side = 2 * r + 1;
+		java.util.Set<Block> set = unnaturalBlocks();
+		for (int n = 0; n < 3; n++) {
+			buildCursor = (buildCursor + 1) % (side * side);
+			int cx = pcx + buildCursor % side - r;
+			int cz = pcz + buildCursor / side - r;
+			long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+			Integer seen = buildSeen.get(key);
+			if (seen != null && tickCount - seen < 400) {
+				continue;
+			}
+			if (!(mc.level.getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk chunk)) {
+				continue;
+			}
+			int count = 0;
+			for (net.minecraft.world.level.chunk.LevelChunkSection sec : chunk.getSections()) {
+				if (sec == null || sec.hasOnlyAir() || !sec.maybeHas(st -> set.contains(st.getBlock()))) {
+					continue;
+				}
+				for (int x = 0; x < 16; x++) {
+					for (int y = 0; y < 16; y++) {
+						for (int z = 0; z < 16; z++) {
+							if (set.contains(sec.getBlockState(x, y, z).getBlock())) {
+								count++;
+							}
+						}
+					}
+				}
+			}
+			buildSeen.put(key, tickCount);
+			if (count >= buildMin.i()) {
+				buildCount.put(key, count);
+			} else {
+				buildCount.remove(key);
+			}
+		}
 	}
 
 	private static long gridKey(int x, int z) {
@@ -391,6 +500,20 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 			nextSegment(mc);
 			follower.clear();
 		}
+		if (movement.is("Tunnel") || tunnelTicks > 0) {
+			follower.clear();
+			if (tunnelTicks > 0) {
+				tunnelTicks--;
+			}
+			if (!tunnelStep(mc)) {
+				fails++;
+				tunnelTicks = 0;
+				if (fails > 5 || movement.is("Tunnel")) {
+					stop(status);
+				}
+			}
+			return;
+		}
 		if (follower.hasPath()) {
 			PathFollower.State st = follower.tick(mc, allowDig.value, autoTool.value, sprint.value);
 			status = follower.mining ? "Digging" : "Exploring " + heading.getName();
@@ -401,6 +524,9 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 				fails++;
 				sideStep = (sideStep + 1) % 4;
 				follower.clear();
+				if (fails >= 2 && allowDig.value) {
+					tunnelTicks = 60;
+				}
 				if (fails > 5) {
 					stop("Cannot find a way (" + follower.failReason + ")");
 				}
@@ -427,12 +553,106 @@ public class BaseFinder extends Module implements EspProvider, LineProvider {
 		plan(mc, new BlockPos(gx, gy, gz));
 	}
 
+	/**
+	 * Straight 1x2 tunnel in the exploring direction, Nuker style: mines whatever is in the way (best tool,
+	 * several blocks per tick in creative) and walks on. Returns false when it has to stop.
+	 */
+	private boolean tunnelStep(Minecraft mc) {
+		LocalPlayer p = mc.player;
+		Direction d = heading;
+		KeyMapping.setAll();
+		float dyaw = net.minecraft.util.Mth.wrapDegrees(d.toYRot() - p.getYRot());
+		p.setYRot(p.getYRot() + net.minecraft.util.Mth.clamp(dyaw, -35f, 35f));
+		BlockPos feet = p.blockPosition();
+		BlockPos a1 = feet.relative(d);
+		BlockPos a2 = a1.above();
+		BlockPos[] hazards = {a1, a2, a1.relative(d), a2.relative(d), a2.above(), a1.below(), a1.relative(d.getClockWise()),
+			a1.relative(d.getCounterClockWise())};
+		for (BlockPos h : hazards) {
+			if (!mc.level.getBlockState(h).getFluidState().isEmpty()) {
+				status = "Liquid ahead";
+				return false;
+			}
+		}
+		net.minecraft.world.level.block.state.BlockState s1 = mc.level.getBlockState(a1);
+		net.minecraft.world.level.block.state.BlockState s2 = mc.level.getBlockState(a2);
+		boolean solid1 = !s1.getCollisionShape(mc.level, a1).isEmpty();
+		boolean solid2 = !s2.getCollisionShape(mc.level, a2).isEmpty();
+		if (!solid1 && !solid2) {
+			if (mc.level.getBlockState(a1.below()).getCollisionShape(mc.level, a1.below()).isEmpty()
+				&& mc.level.getBlockState(a1.below(2)).getCollisionShape(mc.level, a1.below(2)).isEmpty()) {
+				status = "Gap in the floor";
+				return false;
+			}
+			status = "Tunnel " + d.getName();
+			if (Math.abs(dyaw) < 25f) {
+				mc.options.keyUp.setDown(true);
+				if (sprint.value) {
+					mc.options.keySprint.setDown(true);
+				}
+				if (p.onGround() && p.horizontalCollision) {
+					mc.options.keyJump.setDown(true);
+				}
+			}
+			return true;
+		}
+		boolean creative = p.getAbilities().instabuild;
+		int blocks = 0;
+		for (BlockPos pos : new BlockPos[]{a2, a1}) {
+			net.minecraft.world.level.block.state.BlockState st = mc.level.getBlockState(pos);
+			if (st.getCollisionShape(mc.level, pos).isEmpty()) {
+				continue;
+			}
+			if (st.getDestroySpeed(mc.level, pos) < 0 || mc.level.getBlockEntity(pos) != null) {
+				status = "Unbreakable or container ahead";
+				return false;
+			}
+			for (Direction nd : Direction.values()) {
+				if (mc.level.getBlockState(pos.relative(nd)).getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) {
+					status = "Lava behind the block";
+					return false;
+				}
+			}
+			if (autoTool.value) {
+				int best = -1;
+				float bestSpeed = 1f;
+				for (int i = 0; i < 9; i++) {
+					float sp = p.getInventory().getItem(i).getDestroySpeed(st);
+					if (sp > bestSpeed) {
+						bestSpeed = sp;
+						best = i;
+					}
+				}
+				if (best >= 0 && p.getInventory().getSelectedSlot() != best) {
+					p.getInventory().setSelectedSlot(best);
+				}
+			}
+			Direction face = d.getOpposite();
+			if (creative) {
+				mc.gameMode.startDestroyBlock(pos, face);
+			} else {
+				dev.aurora.util.CombatUtil.turn(p, dev.aurora.util.CombatUtil.rotationsTo(p.getEyePosition(), Vec3.atCenterOf(pos)), 30f);
+				mc.gameMode.continueDestroyBlock(pos, face);
+			}
+			p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+			status = "Digging";
+			blocks++;
+			if (!creative) {
+				break;
+			}
+		}
+		return blocks > 0;
+	}
+
 	private void plan(Minecraft mc, BlockPos goal) {
 		List<BlockPos> path = Pathfinder.find(mc.level, mc.player.blockPosition(), goal, allowDig.value, 4000);
 		if (path.size() < 2) {
 			fails++;
 			sideStep = (sideStep + 1) % 4;
 			status = "No path, retrying";
+			if (fails >= 2 && allowDig.value && mode.is("Explore")) {
+				tunnelTicks = 60;
+			}
 			if (fails > 5) {
 				stop("Cannot find a way");
 			}
