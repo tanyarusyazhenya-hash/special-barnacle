@@ -139,3 +139,7 @@ Fabric-клиент для Minecraft 1.21.11. Автор: winidy.
 - **SpawnerFinder**: спавнеры, фильтр по высоте, уведомление в чат.
 - **PlayerESP** и первый **HUD** (ватермарк, список модулей, FPS, пинг, координаты).
 - Настройки ESP: режимы Outline, Filled, Both, Corners, прозрачность, толщина, цветовые режимы.
+
+## v1.11.2
+- MaceAura: возвращены все настройки; убран только «Look Around Before Dive» (осмотр перед ударом).
+- MaceAura: визуал — Target Box (зелёная в зоне удара), Target Tracer, Attack Range Ring, Fall Height Marker, цвет Theme/Static/Rainbow.

@@ -35,7 +35,16 @@ import java.util.concurrent.ThreadLocalRandom;
  * airborne to drift toward the target. Friends and group members are never hit. Off by default every
  * launch. Many servers ban this; it is not tested against any anti-cheat.
  */
-public class MaceAura extends Module {
+public class MaceAura extends Module implements dev.aurora.render.EspProvider, dev.aurora.render.LineProvider {
+	public final BoolSetting showBox = add(new BoolSetting("Target Box", true));
+	public final BoolSetting showTracer = add(new BoolSetting("Target Tracer", true));
+	public final BoolSetting showRing = add(new BoolSetting("Attack Range Ring", true));
+	public final BoolSetting showFall = add(new BoolSetting("Fall Height Marker", true));
+	public final ModeSetting colorMode = add(dev.aurora.util.VisualColor.mode());
+	public final dev.aurora.setting.ColorSetting staticColor = add(new dev.aurora.setting.ColorSetting("Static Color", 0xFF4D4D));
+	private LivingEntity shown;
+	private long shownAt;
+
 	public final ModeSetting launch = add(new ModeSetting("Launch", "Wind Charge", "Wind Charge", "Elytra", "None"));
 	public final BoolSetting players = add(new BoolSetting("Players", true));
 	public final BoolSetting hostile = add(new BoolSetting("Hostile Mobs", false));
@@ -48,7 +57,7 @@ public class MaceAura extends Module {
 	public final BoolSetting focusPopped = add(new BoolSetting("Focus Popped Target", true));
 	public final NumberSetting focusTime = add(new NumberSetting("Focus Time (s)", 15, 3, 60, 1));
 	public final ModeSetting profile = add(new ModeSetting("Anti-Cheat Profile", "Legit", "Off", "Legit", "Strict"));
-	public final BoolSetting lookAround = add(new BoolSetting("Look Around Before Dive", true));
+	public final BoolSetting lookAround = new BoolSetting("Look Around Before Dive", false);
 	public final BoolSetting wearChest = add(new BoolSetting("Wear Chestplate In Air", true));
 	public final NumberSetting stunHits = add(new NumberSetting("Stun Combo Hits", 3, 1, 5, 1));
 	public final BoolSetting stunSlam = add(new BoolSetting("Stun Slam (axe vs shield)", true));
@@ -69,6 +78,7 @@ public class MaceAura extends Module {
 
 	public MaceAura() {
 		super("MaceAura", "Launches up and smashes targets with the mace", Category.COMBAT);
+		staticColor.visibleWhen(() -> colorMode.is("Static"));
 		launchRange.visibleWhen(() -> launch.is("Wind Charge"));
 		launchDelay.visibleWhen(() -> launch.is("Wind Charge"));
 		focusTime.visibleWhen(() -> focusPopped.value);
@@ -136,6 +146,8 @@ public class MaceAura extends Module {
 			default -> { }
 		}
 		LivingEntity target = list.get(0);
+		shown = target;
+		shownAt = System.currentTimeMillis();
 		if (combo.value && comboTarget != null) {
 			for (LivingEntity e : list) {
 				if (e.getUUID().equals(comboTarget)) {
@@ -605,5 +617,71 @@ public class MaceAura extends Module {
 		p.swing(InteractionHand.MAIN_HAND);
 		attackDelay = randomDelay.value || !profile.is("Off") ? 2 + rnd.nextInt(3) : 0;
 		status = "Hit";
+	}
+
+	private LivingEntity visible() {
+		LivingEntity t = shown;
+		if (t == null || !t.isAlive() || System.currentTimeMillis() - shownAt > 600) {
+			return null;
+		}
+		return t;
+	}
+
+	private int color(float t) {
+		return dev.aurora.util.VisualColor.pick(colorMode, staticColor, t);
+	}
+
+	/** Target position interpolated between ticks so the visuals do not stutter. */
+	private Vec3 lerpPos(LivingEntity e, float partial) {
+		return new Vec3(net.minecraft.util.Mth.lerp(partial, e.xo, e.getX()),
+			net.minecraft.util.Mth.lerp(partial, e.yo, e.getY()),
+			net.minecraft.util.Mth.lerp(partial, e.zo, e.getZ()));
+	}
+
+	@Override
+	public void collect(List<dev.aurora.render.EspBox> out) {
+		Minecraft mc = Minecraft.getInstance();
+		LivingEntity t = visible();
+		if (t == null || mc.player == null || !showBox.value) {
+			return;
+		}
+		// the box turns green when the target is in attack reach
+		boolean inReach = CombatUtil.reach(mc.player, t) <= range.value;
+		int rgb = inReach ? 0x55FF55 : color(0f);
+		out.add(new dev.aurora.render.EspBox(t.getBoundingBox().inflate(0.05), rgb, 0.9f, inReach ? 0.25f : 0.12f, 2f, 2, true));
+	}
+
+	@Override
+	public void collectLines(List<dev.aurora.render.EspLine> out, Vec3 start) {
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		LivingEntity t = visible();
+		if (p == null || t == null) {
+			return;
+		}
+		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		Vec3 tp = lerpPos(t, partial);
+		if (showTracer.value) {
+			out.add(new dev.aurora.render.EspLine(start, tp.add(0, t.getBbHeight() * 0.5, 0), color(0.3f), 0.8f, 1.5f, true));
+		}
+		if (showRing.value) {
+			double r = range.value;
+			int seg = 40;
+			for (int i = 0; i < seg; i++) {
+				double a1 = i * Math.PI * 2 / seg;
+				double a2 = (i + 1) * Math.PI * 2 / seg;
+				Vec3 c = tp.add(0, 0.05, 0);
+				out.add(new dev.aurora.render.EspLine(c.add(Math.cos(a1) * r, 0, Math.sin(a1) * r),
+					c.add(Math.cos(a2) * r, 0, Math.sin(a2) * r), color(i / (float) seg), 0.7f, 1.5f, true));
+			}
+		}
+		if (showFall.value && p.fallDistance > 1.0f) {
+			// vertical line from where the fall started down to you, so you can see the smash height
+			Vec3 pp = lerpPos(p, partial);
+			Vec3 top = pp.add(0, p.fallDistance, 0);
+			out.add(new dev.aurora.render.EspLine(top, pp, 0xFFC93C, 0.9f, 2f, true));
+			out.add(new dev.aurora.render.EspLine(top.add(-0.3, 0, 0), top.add(0.3, 0, 0), 0xFFC93C, 0.9f, 2f, true));
+			out.add(new dev.aurora.render.EspLine(top.add(0, 0, -0.3), top.add(0, 0, 0.3), 0xFFC93C, 0.9f, 2f, true));
+		}
 	}
 }
