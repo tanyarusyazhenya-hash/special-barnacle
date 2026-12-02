@@ -42,15 +42,15 @@ public class MaceAura extends Module {
 	public final NumberSetting range = add(new NumberSetting("Attack Range", 3.0, 2.0, 5.0, 0.1));
 	public final NumberSetting launchRange = add(new NumberSetting("Launch Range", 4, 2, 12, 1));
 	public final NumberSetting climbHeight = add(new NumberSetting("Elytra Climb Height", 20, 8, 100, 2));
-	public final ModeSetting priority = new ModeSetting("Target Priority", "Closest", "Closest", "Lowest Health",
-		"Lowest Armor", "No Shield");
-	public final BoolSetting combo = new BoolSetting("Combo Mode", false);
-	public final BoolSetting focusPopped = new BoolSetting("Focus Popped Target", false);
-	public final NumberSetting focusTime = new NumberSetting("Focus Time (s)", 15, 3, 60, 1);
+	public final ModeSetting priority = add(new ModeSetting("Target Priority", "Closest", "Closest", "Lowest Health",
+		"Lowest Armor", "No Shield"));
+	public final BoolSetting combo = add(new BoolSetting("Combo Mode", true));
+	public final BoolSetting focusPopped = add(new BoolSetting("Focus Popped Target", true));
+	public final NumberSetting focusTime = add(new NumberSetting("Focus Time (s)", 15, 3, 60, 1));
 	public final ModeSetting profile = add(new ModeSetting("Anti-Cheat Profile", "Legit", "Off", "Legit", "Strict"));
-	public final BoolSetting lookAround = new BoolSetting("Look Around Before Dive", false);
-	public final BoolSetting wearChest = new BoolSetting("Wear Chestplate In Air", false);
-	public final NumberSetting stunHits = new NumberSetting("Stun Combo Hits", 3, 1, 5, 1);
+	public final BoolSetting lookAround = add(new BoolSetting("Look Around Before Dive", true));
+	public final BoolSetting wearChest = add(new BoolSetting("Wear Chestplate In Air", true));
+	public final NumberSetting stunHits = add(new NumberSetting("Stun Combo Hits", 3, 1, 5, 1));
 	public final BoolSetting stunSlam = add(new BoolSetting("Stun Slam (axe vs shield)", true));
 	public final BoolSetting swapChest = add(new BoolSetting("Swap Chestplate For Hit", true));
 	public final NumberSetting minFall = add(new NumberSetting("Min Fall Distance", 2.5, 1.5, 20, 0.5));
@@ -71,6 +71,9 @@ public class MaceAura extends Module {
 		super("MaceAura", "Launches up and smashes targets with the mace", Category.COMBAT);
 		launchRange.visibleWhen(() -> launch.is("Wind Charge"));
 		launchDelay.visibleWhen(() -> launch.is("Wind Charge"));
+		focusTime.visibleWhen(() -> focusPopped.value);
+		stunHits.visibleWhen(() -> stunSlam.value);
+		wearChest.visibleWhen(() -> !launch.is("Elytra"));
 		climbHeight.visibleWhen(() -> launch.is("Elytra"));
 		swapChest.visibleWhen(() -> launch.is("Elytra"));
 		minFall.visibleWhen(() -> !launch.is("Elytra"));
