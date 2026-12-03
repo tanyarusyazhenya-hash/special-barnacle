@@ -198,6 +198,8 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 		boolean grounded = p.onGround() && !p.isInWater();
 		if (grounded) {
 			chestChecked = false;
+			airTicks = 0;
+			aimFail = 0;
 			if (!launch.is("Wind Charge")) {
 				status = "Waiting to fall";
 				groundHit(mc, p, target);
@@ -205,6 +207,14 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 			}
 			if (CombatUtil.reach(p, target) > launchRange.value) {
 				status = "Target too far";
+				return;
+			}
+			if (driftToTarget.value && CombatUtil.reach(p, target) > 2.2 && approachTicks < 40) {
+				// walk up close first: the wind charge only lifts you straight up, so launching from far away never reaches the target
+				approachTicks++;
+				walkToward(mc, p, target, 0);
+				aim(p, CombatUtil.rotationsTo(p.getEyePosition(), target.getBoundingBox().getCenter()));
+				status = "Approaching";
 				return;
 			}
 			if (launchCooldown > 0) {
@@ -225,6 +235,9 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 			mc.gameMode.useItem(p, hand);
 			p.swing(hand);
 			launchCooldown = launchDelay.i();
+			approachTicks = 0;
+			airTicks = 0;
+			aimFail = 0;
 			status = "Launching";
 			return;
 		}
@@ -262,13 +275,9 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 		rot[1] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * Math.max(aimNoise.value, profile.is("Off") ? 0.0 : 0.4));
 		aim(p, rot);
 
+		airTicks++;
 		if (driftToTarget.value) {
-			KeyMapping.setAll();
-			double dx = target.getX() - p.getX();
-			double dz = target.getZ() - p.getZ();
-			if (Math.hypot(dx, dz) > 1.2) {
-				mc.options.keyUp.setDown(true);
-			}
+			walkToward(mc, p, target, 4);
 		}
 
 		boolean falling = p.getDeltaMovement().y < -0.05;
@@ -285,8 +294,8 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 			return;
 		}
 		if (requireCrosshair.value) {
-			Optional<Vec3> hit = box.clip(eye, eye.add(p.getLookAngle().scale(range.value)));
-			if (hit.isEmpty()) {
+			Optional<Vec3> hit = box.inflate(0.3).clip(eye, eye.add(p.getLookAngle().scale(range.value + 0.5)));
+			if (hit.isEmpty() && ++aimFail < 6) {
 				status = "Aiming";
 				return;
 			}
@@ -491,6 +500,23 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 	private int stunBurst;
 	private int stunGap;
 	private boolean chestChecked;
+	private int approachTicks;
+	private int airTicks;
+	private int aimFail;
+
+	/** Presses forward and sprint toward where the target will be in {@code lead} ticks. */
+	private void walkToward(Minecraft mc, LocalPlayer p, LivingEntity target, int lead) {
+		KeyMapping.setAll();
+		Vec3 v = target.getDeltaMovement();
+		double dx = target.getX() + v.x * lead - p.getX();
+		double dz = target.getZ() + v.z * lead - p.getZ();
+		if (Math.hypot(dx, dz) > 0.5) {
+			float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+			p.setYRot(p.getYRot() + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want - p.getYRot()), -40f, 40f));
+			mc.options.keyUp.setDown(true);
+			mc.options.keySprint.setDown(true);
+		}
+	}
 	private int popTick;
 	private java.util.UUID comboTarget;
 	private boolean swapped;
