@@ -22,7 +22,7 @@ public final class CrosshairRenderer {
 		int cx = g.guiWidth() / 2;
 		int cy = g.guiHeight() / 2;
 		float target = c.dynamic.value ? (float) Math.min(6.0, ModuleManager.hud.speedBps * 0.6) : 0f;
-		spread += (target - spread) * 0.2f;
+		spread += (target - spread) * dev.aurora.module.ModuleManager.ui.ease(0.2f);
 
 		int rgb;
 		boolean onEnemy = c.targetColor.value && mc.crosshairPickEntity instanceof LivingEntity;

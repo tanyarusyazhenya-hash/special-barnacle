@@ -56,6 +56,16 @@ public class InterfaceModule extends Module {
 	public final ModeSetting notifySide = add(new ModeSetting("Notification Side", "Right", "Right", "Left"));
 	public final ModeSetting notifyPos = add(new ModeSetting("Notification Position", "Bottom", "Bottom", "Top"));
 	public final NumberSetting notifyTime = add(new NumberSetting("Notification Time (s)", 2.5, 1.0, 8.0, 0.5));
+	public final BoolSetting animations = add(new BoolSetting("Animations", true));
+	public final NumberSetting animSpeed = add(new NumberSetting("Animation Speed", 1.0, 0.3, 3.0, 0.1));
+	public final ModeSetting openAnim = add(new ModeSetting("Open Animation", "Slide Down", "Fade", "Slide Down", "Slide Up", "Bounce"));
+	public final NumberSetting openTime = add(new NumberSetting("Open Time (ms)", 260, 80, 800, 20));
+	public final NumberSetting winWidth = add(new NumberSetting("Window Width %", 78, 55, 95, 1));
+	public final NumberSetting winHeight = add(new NumberSetting("Window Height %", 86, 55, 95, 1));
+	public final NumberSetting winOpacity = add(new NumberSetting("Window Opacity", 0.97, 0.4, 1.0, 0.01));
+	public final NumberSetting cornerRadius = add(new NumberSetting("Corner Radius", 10, 2, 16, 1));
+	public final BoolSetting glow = add(new BoolSetting("Window Glow", true));
+	public final BoolSetting sparkles = add(new BoolSetting("Sparkles", true));
 	public final BoolSetting customMenu = add(new BoolSetting("Custom Main Menu", true));
 
 	public final ModeSetting profile = add(new ModeSetting("Profile", "1", "1", "2", "3", "4"));
@@ -73,6 +83,9 @@ public class InterfaceModule extends Module {
 		notifySide.visibleWhen(() -> notifications.value);
 		notifyPos.visibleWhen(() -> notifications.value);
 		notifyTime.visibleWhen(() -> notifications.value);
+		animSpeed.visibleWhen(() -> animations.value);
+		openAnim.visibleWhen(() -> animations.value);
+		openTime.visibleWhen(() -> animations.value);
 		setEnabled(true);
 	}
 
@@ -116,5 +129,27 @@ public class InterfaceModule extends Module {
 		int g = (int) (((a >> 8) & 0xFF) * (1 - k) + ((b >> 8) & 0xFF) * k);
 		int bl = (int) ((a & 0xFF) * (1 - k) + (b & 0xFF) * k);
 		return (r << 16) | (g << 8) | bl;
+	}
+
+	/** Per-frame smoothing step for "value += (goal - value) * k"; scaled by the animation speed, 1 = instant when animations are off. */
+	public float ease(float k) {
+		if (!animations.value) {
+			return 1f;
+		}
+		return Math.min(1f, k * animSpeed.f());
+	}
+
+	/** Open animation progress (0..1) mapped through the chosen curve; may overshoot for Bounce. */
+	public float openCurve(float t) {
+		if (!animations.value) {
+			return 1f;
+		}
+		if (openAnim.is("Bounce")) {
+			float c1 = 1.70158f;
+			float c3 = c1 + 1f;
+			float u = t - 1f;
+			return 1f + c3 * u * u * u + c1 * u * u;
+		}
+		return 1f - (1f - t) * (1f - t) * (1f - t);
 	}
 }

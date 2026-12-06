@@ -116,8 +116,11 @@ public class ClickGuiScreen extends Screen {
 		clipTop = 0;
 		clipBottom = height;
 
-		float t = Math.min(1f, (System.currentTimeMillis() - openedAt) / 220f);
-		alpha = 1f - (1f - t) * (1f - t) * (1f - t);
+		InterfaceModule ui0 = ModuleManager.ui;
+		float t = ui0.animations.value ? Math.min(1f, (System.currentTimeMillis() - openedAt) / ui0.openTime.f() * ui0.animSpeed.f()) : 1f;
+		float curve = ui0.openCurve(t);
+		alpha = Math.min(1f, curve);
+		float slideK = 1f - curve;
 
 		Font font = Minecraft.getInstance().font;
 		InterfaceModule ui = ModuleManager.ui;
@@ -128,7 +131,7 @@ public class ClickGuiScreen extends Screen {
 
 		// greeting and credit at the top of the screen (drawn first, so the window covers them if it overlaps)
 		if (ui.greeting.value) {
-			int slide = Math.round((1f - alpha) * -10f);
+			int slide = Math.round(slideK * -10f);
 			Component hello = Component.literal("Здравствуй").withStyle(ChatFormatting.BOLD);
 			centeredScaled(g, font, hello, width / 2, 10 + slide, 2f, c(0xFFFFFF, 1f));
 			g.fill(width / 2 - 36, 29 + slide, width / 2 + 36, 30 + slide, c(accent, 0.9f));
@@ -137,8 +140,8 @@ public class ClickGuiScreen extends Screen {
 			centeredScaled(g, font, credit, width / 2, 35 + slide, 1f, c(0x9A9AA4, 1f));
 		}
 
-		winW = Mth.clamp((int) (width * 0.78), 500, 700);
-		winH = Mth.clamp((int) (height * 0.86), 280, 400);
+		winW = Mth.clamp((int) (width * ui.winWidth.f() / 100f), 500, 900);
+		winH = Mth.clamp((int) (height * ui.winHeight.f() / 100f), 280, 600);
 		if (winX == Integer.MIN_VALUE) {
 			winX = (width - winW) / 2;
 			winY = (height - winH) / 2;
@@ -146,26 +149,30 @@ public class ClickGuiScreen extends Screen {
 		winX = Mth.clamp(winX, 80 - winW, width - 80);
 		winY = Mth.clamp(winY, 0, Math.max(0, height - TB));
 		x0 = winX;
-		y0 = winY + Math.round((1f - alpha) * -12f);
+		float dir = ui.openAnim.is("Slide Up") ? 1f : (ui.openAnim.is("Fade") ? 0f : -1f);
+		y0 = winY + Math.round(slideK * 24f * dir);
 
 		float goal = minimized ? 0f : 1f;
-		minAnim += (goal - minAnim) * 0.25f;
+		minAnim += (goal - minAnim) * ui.ease(0.25f);
 		if (Math.abs(goal - minAnim) < 0.01f) {
 			minAnim = goal;
 		}
 		int curH = TB + Math.round((winH - TB) * minAnim);
 
 		// glow, border, body
-		for (int i = 6; i >= 1; i--) {
-			GuiUtil.rrect(g, x0 - i * 2, y0 - i * 2 + 4, winW + i * 4, curH + i * 4, 10 + i * 2, c(accent, 0.016f * (7 - i)));
+		int rad = ui.cornerRadius.i();
+		if (ui.glow.value) {
+			for (int i = 6; i >= 1; i--) {
+				GuiUtil.rrect(g, x0 - i * 2, y0 - i * 2 + 4, winW + i * 4, curH + i * 4, rad + i * 2, c(accent, 0.016f * (7 - i)));
+			}
 		}
-		GuiUtil.rrect(g, x0 - 1, y0 - 1, winW + 2, curH + 2, 11, c(accent, 0.42f));
-		GuiUtil.rrect(g, x0, y0, winW, curH, 10, c(0x0A0A0D, 0.97f));
+		GuiUtil.rrect(g, x0 - 1, y0 - 1, winW + 2, curH + 2, rad + 1, c(accent, 0.42f));
+		GuiUtil.rrect(g, x0, y0, winW, curH, rad, c(0x0A0A0D, ui.winOpacity.f()));
 		if (curH > TB + 6) {
 			g.fillGradient(x0 + 2, y0 + TB + 1, x0 + winW - 2, y0 + curH - 3, c(accent, 0f), c(accent, 0.07f));
 		}
 
-		if (curH > TB + 30) {
+		if (ui.sparkles.value && curH > TB + 30) {
 			sparkles(g, accent, curH);
 		}
 		renderTitleBar(g, font, mx, my, accent);
@@ -546,7 +553,7 @@ public class ClickGuiScreen extends Screen {
 
 	private void moduleRow(GuiGraphics g, Font font, Module m, boolean isFocus, int lx, int leftW, int y, int mx, int my,
 						   int accent, Category cat) {
-		m.enableAnim += ((m.isEnabled() ? 1f : 0f) - m.enableAnim) * 0.2f;
+		m.enableAnim += ((m.isEnabled() ? 1f : 0f) - m.enableAnim) * ModuleManager.ui.ease(0.2f);
 		int cw = leftW - 8;
 		int cx = lx + 2;
 		int ch = ROW;
@@ -616,7 +623,7 @@ public class ClickGuiScreen extends Screen {
 		int rr = sx + cw - 12;
 
 		if (s instanceof BoolSetting b) {
-			b.anim += ((b.value ? 1f : 0f) - b.anim) * 0.3f;
+			b.anim += ((b.value ? 1f : 0f) - b.anim) * ModuleManager.ui.ease(0.3f);
 			if (hit(mx, my, sx + 4, y, cw - 8, h)) {
 				GuiUtil.rrect(g, sx + 4, y, cw - 8, h, 4, c(0xFFFFFF, 0.04f));
 			}
@@ -716,7 +723,7 @@ public class ClickGuiScreen extends Screen {
 				}
 			});
 		} else if (s instanceof ColorSetting cs) {
-			cs.anim += ((cs.open ? 1f : 0f) - cs.anim) * 0.25f;
+			cs.anim += ((cs.open ? 1f : 0f) - cs.anim) * ModuleManager.ui.ease(0.25f);
 			g.drawString(font, cs.name, lx, y + 6, c(TEXT, 1f), false);
 			GuiUtil.rrect(g, rr - 26, y + 3, 26, 14, 4, c(0x3A3A42, 1f));
 			GuiUtil.rrect(g, rr - 25, y + 4, 24, 12, 3, c(cs.rgb(), 1f));

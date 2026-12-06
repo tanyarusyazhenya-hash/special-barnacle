@@ -32,7 +32,7 @@ public final class TargetHudRenderer {
 		}
 		Font font = mc.font;
 		int accent = ModuleManager.ui.accent();
-		t.shownHealth += (e.getHealth() - t.shownHealth) * 0.15f;
+		t.shownHealth += (e.getHealth() - t.shownHealth) * dev.aurora.module.ModuleManager.ui.ease(0.15f);
 		float frac = Mth.clamp(t.shownHealth / Math.max(1f, e.getMaxHealth()), 0f, 1f);
 		int barColor = t.colorByHealth.value ? (0xFF000000 | ColorUtil.hsb(frac * 0.33f, 0.7f, 1f))
 			: (0xFF000000 | accent);

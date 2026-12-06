@@ -15,6 +15,15 @@ public class FpsBoost extends Module {
 	public final BoolSetting blend = add(new BoolSetting("Biome Blend Off", true));
 	public final NumberSetting entityDistance = add(new NumberSetting("Entity Distance %", 60, 50, 100, 10));
 
+	public final BoolSetting capRender = add(new BoolSetting("Cap Render Distance", false));
+	public final NumberSetting renderCap = add(new NumberSetting("Render Distance Cap", 10, 4, 32, 1));
+	public final BoolSetting capSim = add(new BoolSetting("Cap Simulation Distance", true));
+	public final NumberSetting simCap = add(new NumberSetting("Simulation Distance Cap", 6, 5, 32, 1));
+	public final BoolSetting noBob = add(new BoolSetting("View Bobbing Off", false));
+
+	private int oldRender;
+	private int oldSim;
+	private boolean oldBob;
 	private boolean saved;
 	private boolean oldShadows;
 	private int oldBlend;
@@ -22,6 +31,8 @@ public class FpsBoost extends Module {
 
 	public FpsBoost() {
 		super("FpsBoost", "Lowers video options that cost FPS; restores them when off", Category.UTILITY);
+		renderCap.visibleWhen(() -> capRender.value);
+		simCap.visibleWhen(() -> capSim.value);
 	}
 
 	@Override
@@ -31,6 +42,9 @@ public class FpsBoost extends Module {
 		oldShadows = o.entityShadows().get();
 		oldBlend = o.biomeBlendRadius().get();
 		oldEntity = o.entityDistanceScaling().get();
+		oldRender = o.renderDistance().get();
+		oldSim = o.simulationDistance().get();
+		oldBob = o.bobView().get();
 		saved = true;
 	}
 
@@ -42,6 +56,15 @@ public class FpsBoost extends Module {
 		}
 		if (blend.value && o.biomeBlendRadius().get() != 0) {
 			o.biomeBlendRadius().set(0);
+		}
+		if (capRender.value && o.renderDistance().get() > renderCap.i()) {
+			o.renderDistance().set(renderCap.i());
+		}
+		if (capSim.value && o.simulationDistance().get() > simCap.i()) {
+			o.simulationDistance().set(simCap.i());
+		}
+		if (noBob.value && o.bobView().get()) {
+			o.bobView().set(false);
 		}
 		double scale = entityDistance.value / 100.0;
 		if (Math.abs(o.entityDistanceScaling().get() - scale) > 0.01) {
@@ -59,5 +82,8 @@ public class FpsBoost extends Module {
 		o.entityShadows().set(oldShadows);
 		o.biomeBlendRadius().set(oldBlend);
 		o.entityDistanceScaling().set(oldEntity);
+		o.renderDistance().set(oldRender);
+		o.simulationDistance().set(oldSim);
+		o.bobView().set(oldBob);
 	}
 }

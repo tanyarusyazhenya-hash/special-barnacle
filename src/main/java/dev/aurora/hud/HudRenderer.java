@@ -88,7 +88,7 @@ public final class HudRenderer {
 			for (String label : labels) {
 				String key = label.split(" §7")[0];
 				float a = SLIDE.getOrDefault(key, 0f);
-				a += (1f - a) * 0.18f;
+				a += (1f - a) * dev.aurora.module.ModuleManager.ui.ease(0.18f);
 				SLIDE.put(key, a);
 				int off = Math.round((1f - a) * (font.width(label) + 14)) * (right ? 1 : -1);
 				drawRow(g, font, h, label, right, gw, y, colorFor(h, accent, i++), off);
