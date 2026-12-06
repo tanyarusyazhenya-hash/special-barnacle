@@ -380,9 +380,10 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 		float[] rot = CombatUtil.rotationsTo(eye, box.getCenter());
 		rot[0] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * Math.max(aimNoise.value, profile.is("Off") ? 0.0 : 0.4));
 		rot[1] += (float) ((rnd.nextDouble() - 0.5) * 2.0 * Math.max(aimNoise.value, profile.is("Off") ? 0.0 : 0.4));
-		aim(p, rot);
+		aimFast(p, rot);
 		status = "Diving";
-		if (swapChest.value) {
+		// the mace cannot smash while gliding, so the chestplate goes on only just before impact (keeps the dive speed)
+		if (swapChest.value && dist <= 10) {
 			int cs = findChestplate(p);
 			if (cs >= 0) {
 				swapArmor(mc, p, cs);
@@ -408,7 +409,7 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 		if (dist > range.value || attackDelay > 0) {
 			return;
 		}
-		if ((requireCrosshair.value || profile.is("Strict")) && box.clip(eye, eye.add(p.getLookAngle().scale(range.value))).isEmpty()) {
+		if ((requireCrosshair.value || profile.is("Strict")) && box.inflate(0.3).clip(eye, eye.add(p.getLookAngle().scale(range.value + 0.5))).isEmpty() && ++aimFail < 4) {
 			return;
 		}
 		if (skipSwing()) {
@@ -421,6 +422,7 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 		mc.gameMode.attack(p, target);
 		p.swing(InteractionHand.MAIN_HAND);
 		attackDelay = randomDelay.value || !profile.is("Off") ? 2 + rnd.nextInt(3) : 0;
+		aimFail = 0;
 		diving = false;
 		status = "Smash!";
 		afterHit(target);
@@ -428,6 +430,15 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 
 	/** Eased turning: covers part of the remaining angle each tick, capped by Turn Speed, so aim never snaps. */
 	private final dev.aurora.util.Aim aimer = new dev.aurora.util.Aim();
+
+	/** Faster turning for dives, where the target closes in at gliding speed. */
+	private void aimFast(LocalPlayer p, float[] rot) {
+		if (profile.is("Off")) {
+			aim(p, rot);
+			return;
+		}
+		aimer.turn(p, rot, Math.max(turnSpeed.f() * 2f, 60f) * (profile.is("Strict") ? 0.8f : 1f), true);
+	}
 
 	private void aim(LocalPlayer p, float[] rot) {
 		float cap = turnSpeed.f() * (profile.is("Strict") ? 0.7f : 1f);
@@ -569,9 +580,9 @@ public class MaceAura extends Module implements dev.aurora.render.EspProvider, d
 			scanAround(p);
 			status = "Looking around";
 		} else {
-			aim(p, CombatUtil.rotationsTo(eye, box.getCenter()));
-			if (driftToTarget.value && Math.hypot(target.getX() - p.getX(), target.getZ() - p.getZ()) > 1.2) {
-				mc.options.keyUp.setDown(true);
+			aimFast(p, CombatUtil.rotationsTo(eye, box.getCenter()));
+			if (driftToTarget.value) {
+				walkToward(mc, p, target, 3);
 			}
 			status = "Diving";
 			if (swapTicks >= 2 && dist <= range.value) {
