@@ -203,7 +203,7 @@ public class AuroraMenuScreen extends Screen {
 			float seed = i * 12.9898f;
 			float px = (float) ((Math.sin(seed) * 0.5 + 0.5) * width + Math.sin(time * 0.4 + seed) * 14);
 			float speed = 6f + (i % 7) * 3f;
-			float py = height - ((time * speed + (Math.abs(Math.cos(seed * 1.7)) * height)) % (height + 20));
+			float py = height - (float) ((time * speed + (Math.abs(Math.cos(seed * 1.7)) * height)) % (height + 20));
 			float a = 0.12f + 0.18f * (float) (0.5 + 0.5 * Math.sin(time * 1.3 + seed));
 			int s = 1 + i % 3;
 			g.fill((int) px, (int) py, (int) px + s, (int) py + s, c(accent, a));
