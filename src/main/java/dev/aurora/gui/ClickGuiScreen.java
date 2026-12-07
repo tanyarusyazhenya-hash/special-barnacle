@@ -167,7 +167,7 @@ public class ClickGuiScreen extends Screen {
 			}
 		}
 		GuiUtil.rrect(g, x0 - 1, y0 - 1, winW + 2, curH + 2, rad + 1, c(accent, 0.42f));
-		GuiUtil.rrect(g, x0, y0, winW, curH, rad, c(0x0A0A0D, ui.winOpacity.f()));
+		GuiUtil.rrect(g, x0, y0, winW, curH, rad, c(ui.windowColor.rgb(), ui.winOpacity.f()));
 		if (curH > TB + 6) {
 			g.fillGradient(x0 + 2, y0 + TB + 1, x0 + winW - 2, y0 + curH - 3, c(accent, 0f), c(accent, 0.07f));
 		}
@@ -559,13 +559,19 @@ public class ClickGuiScreen extends Screen {
 		int ch = ROW;
 		boolean hover = hit(mx, my, cx, y, cw, ch);
 
-		GuiUtil.rrect(g, cx, y, cw, ch, 9, c(0xFFFFFF, hover ? 0.075f : 0.045f));
+		m.hoverAnim += ((hover ? 1f : 0f) - m.hoverAnim) * ModuleManager.ui.ease(0.3f);
+		float ha = ModuleManager.ui.hoverEffects.value ? m.hoverAnim : (hover ? 1f : 0f);
+		GuiUtil.rrect(g, cx, y, cw, ch, 9, c(0xFFFFFF, 0.045f + 0.04f * ha));
+		if (ha > 0.02f) {
+			int bh = Math.round((ch - 12) * ha);
+			GuiUtil.rrect(g, cx + 2, y + (ch - bh) / 2, 2, bh, 1, c(accent, 0.9f * ha));
+		}
 		if (m.enableAnim > 0.02f) {
 			GuiUtil.rrect(g, cx, y, cw, ch, 9, c(accent, 0.12f * m.enableAnim));
 		}
 		if (isFocus) {
 			GuiUtil.rrect(g, cx - 1, y - 1, cw + 2, ch + 2, 10, c(accent, 0.5f));
-			GuiUtil.rrect(g, cx, y, cw, ch, 9, c(0x15151A, 0.97f));
+			GuiUtil.rrect(g, cx, y, cw, ch, 9, c(ModuleManager.ui.cardColor.rgb(), 0.97f));
 			if (m.enableAnim > 0.02f) {
 				GuiUtil.rrect(g, cx, y, cw, ch, 9, c(accent, 0.12f * m.enableAnim));
 			}

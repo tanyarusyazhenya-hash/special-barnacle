@@ -65,6 +65,12 @@ public class InterfaceModule extends Module {
 	public final NumberSetting winOpacity = add(new NumberSetting("Window Opacity", 0.97, 0.4, 1.0, 0.01));
 	public final NumberSetting cornerRadius = add(new NumberSetting("Corner Radius", 10, 2, 16, 1));
 	public final BoolSetting glow = add(new BoolSetting("Window Glow", true));
+	public final ColorSetting windowColor = add(new ColorSetting("Window Color", 0x0A0A0D));
+	public final ColorSetting cardColor = add(new ColorSetting("Card Color", 0x15151A));
+	public final BoolSetting hoverEffects = add(new BoolSetting("Hover Effects", true));
+	public final BoolSetting menuParticles = add(new BoolSetting("Menu Particles", true));
+	public final BoolSetting menuStagger = add(new BoolSetting("Menu Staggered Intro", true));
+	public final ColorSetting menuColor = add(new ColorSetting("Menu Background Color", 0x08080B));
 	public final BoolSetting sparkles = add(new BoolSetting("Sparkles", true));
 	public final BoolSetting customMenu = add(new BoolSetting("Custom Main Menu", true));
 
@@ -86,6 +92,8 @@ public class InterfaceModule extends Module {
 		animSpeed.visibleWhen(() -> animations.value);
 		openAnim.visibleWhen(() -> animations.value);
 		openTime.visibleWhen(() -> animations.value);
+		hoverEffects.visibleWhen(() -> animations.value);
+		menuStagger.visibleWhen(() -> animations.value);
 		setEnabled(true);
 	}
 

@@ -23,6 +23,7 @@ public abstract class Module {
 	public boolean expanded;
 	public float expandAnim;
 	public float enableAnim;
+	public float hoverAnim;
 
 	protected Module(String name, String description, Category category) {
 		this.name = name;
